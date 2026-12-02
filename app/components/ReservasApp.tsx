@@ -204,12 +204,16 @@ export default function ReservasApp() {
   // Hoja imprimible del stock (solo productos activos) — se abre en una ventana aparte y lanza Imprimir / Guardar como PDF
   const imprimirStock = () => {
     const esc = (t: string) => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string));
+    const ic = (nombre: string, emoji?: string) => {
+      const src = dibujoDe(nombre);
+      return src ? `<img class="ic" src="${location.origin}${src}" alt="">` : `${esc(emoji || "")} `;
+    };
     const activos = productos.filter(p => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     const filas = (cat: string) => activos.filter(p => p.categoria === cat).map(p => {
       const st = p.id in stockCG ? stockCG[p.id] : null;
       const txt = st === null ? "sin dato" : `${Number(st).toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${esc(p.unidad)}`;
       const cls = st === null ? "nd" : st <= 0 ? "cero" : "";
-      return `<tr><td>${esc(p.emoji)} ${esc(p.nombre)}</td><td class="st ${cls}">${txt}</td></tr>`;
+      return `<tr><td>${ic(p.nombre, p.emoji)}${esc(p.nombre)}</td><td class="st ${cls}">${txt}</td></tr>`;
     }).join("");
     const seccion = (cat: string, titulo: string) => {
       const f = filas(cat);
@@ -229,13 +233,14 @@ export default function ReservasApp() {
       tr:nth-child(even) td { background: #e9e9e9; }
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       td { padding: 0.2em 4px; border-bottom: 0.5px solid #ddd; }
+      img.ic { width: 1.6em; height: 1.6em; object-fit: contain; vertical-align: middle; margin-right: 0.3em; }
       td.st { text-align: right; white-space: nowrap; font-weight: 600; padding-right: 6px; }
       td.cero { color: #c62828; }
       td.nd { color: #999; font-weight: 400; }
     </style></head><body>
       <h1>Stock — Mundo Verde Pontevedra</h1>
       <p class="sub">Impreso el ${ahora}${sincCG ? ` · stock ClassicGes del ${esc(sincCG)}` : ""} · ${activos.length} productos activos</p>
-      <div class="cols">${seccion("fruta", "🍎 Frutas")}${seccion("verdura", "🥦 Verduras")}</div>
+      <div class="cols">${seccion("fruta", ic("manzana", "🍎") + "Frutas")}${seccion("verdura", ic("brocoli", "🥦") + "Verduras")}</div>
     </body></html>`;
     const w = window.open("", "_blank");
     if (!w) { alert("El navegador ha bloqueado la ventana. Permite las ventanas emergentes para esta web."); return; }
@@ -253,11 +258,14 @@ export default function ReservasApp() {
         }
       }
     };
-    ajustar();
     let impreso = false;
     const lanzar = () => { if (impreso) return; impreso = true; try { w.focus(); w.print(); } catch {} };
-    w.onload = lanzar;
-    setTimeout(lanzar, 600);
+    // Esperar a que carguen los dibujos antes de ajustar la letra e imprimir (máximo 4 s)
+    const imgs = Array.from(w.document.images);
+    Promise.race([
+      Promise.all(imgs.map(i => i.complete ? Promise.resolve() : new Promise(r => { i.onload = r; i.onerror = r; }))),
+      new Promise(r => setTimeout(r, 4000)),
+    ]).then(() => { ajustar(); lanzar(); });
   };
 
   const cargarPedidos = async () => {
