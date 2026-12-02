@@ -4,6 +4,14 @@ import { useState, useMemo, useEffect } from "react";
 import { supabase } from "../supabase";
 import { enviarReserva, avisoFallo, quitarProductos } from "./reserva-cliente";
 import { dibujoDe } from "./dibujos";
+
+// Dibujo pequeño en línea (acuarela si existe; si no, el emoji) para listas de pedidos y resúmenes
+function Mini({ nombre, emoji }: { nombre: string; emoji?: string }) {
+  const src = dibujoDe(nombre);
+  return src
+    ? <img src={src} alt="" width={22} height={22} loading="lazy" style={{width:22,height:22,objectFit:"contain",verticalAlign:"middle",marginRight:4}} />
+    : <>{emoji} </>;
+}
 import { MAX_NOMBRE, MAX_OTROS, MAX_OBSERVACIONES, MAX_CANTIDAD } from "../api/reserva/logica";
 
 const UNIDADES = ["kg","unidade","mollo","manoxo","bolsa","bandexa","tarrina","tarrina 250g"];
@@ -442,7 +450,7 @@ export default function ReservasApp() {
             : "Reserva guardada, pero no hemos podido enviarte el WhatsApp. No hace falta que la repitas."}</p>
           {ultimo.dia_recogida && <p style={{fontSize:15,fontWeight:700,color:"#2f6b4f",margin:"0 0 1rem"}}>Recogida el {ultimo.dia_recogida.toLowerCase()} en Rúa Peregrina 54</p>}
           <div style={{textAlign:"left",marginBottom:"0.5rem"}}>
-            {ultimo.productos.map(p=>(<div key={p.id} style={s.resumenItem}><span>{p.emoji} {p.nombre} × {p.cantidad} {p.unidad}</span><span style={{fontWeight:500}}>{p.unidad===UDS?"se pesa en tienda":`${((p.precio||0)*p.cantidad).toFixed(2)} €`}</span></div>))}
+            {ultimo.productos.map(p=>(<div key={p.id} style={s.resumenItem}><span><Mini nombre={p.nombre} emoji={p.emoji} />{p.nombre} × {p.cantidad} {p.unidad}</span><span style={{fontWeight:500}}>{p.unidad===UDS?"se pesa en tienda":`${((p.precio||0)*p.cantidad).toFixed(2)} €`}</span></div>))}
             {ultimo.otros && <p style={{fontSize:13,color:"#666",marginTop:8}}>📝 {ultimo.otros}</p>}
             {ultimo.observaciones && <p style={{fontSize:13,color:"#555",marginTop:4}}>💬 {ultimo.observaciones}</p>}
           </div>
@@ -518,7 +526,7 @@ export default function ReservasApp() {
               ? <p style={{color:"#aaa",textAlign:"center",padding:"2rem 0"}}>No hay datos</p>
               : <div style={{background:"#f0faf4",border:"1px solid #2f6b4f",borderRadius:10,padding:"1rem"}}>
                   {Object.entries(totalesPorProducto).sort((a,b)=>b[1].cantidad-a[1].cantidad).map(([k,data])=>(
-                    <div key={k} style={s.resumenItem}><span>{data.emoji} {k.split("|")[0]}</span><span style={{fontWeight:500,color:"#2f6b4f"}}>{fmtCant(data.cantidad,data.unidad)} {data.unidad}</span></div>
+                    <div key={k} style={s.resumenItem}><span><Mini nombre={k.split("|")[0]} emoji={data.emoji} />{k.split("|")[0]}</span><span style={{fontWeight:500,color:"#2f6b4f"}}>{fmtCant(data.cantidad,data.unidad)} {data.unidad}</span></div>
                   ))}
                 </div>
           )}
@@ -539,7 +547,7 @@ export default function ReservasApp() {
                         <span style={{fontSize:12,color:"#888"}}>{p.fecha} {p.hora}</span>
                       </div>
                       <div style={{fontSize:12,color:"#666",marginBottom:8}}>📞 {p.cliente.telefono} · ✉️ {p.cliente.email}</div>
-                      {p.productos.map((prod:any)=>(<div key={prod.id} style={{...s.resumenItem,fontSize:13}}><span>{prod.emoji} {prod.nombre} × {fmtCant(prod.cantidad,prod.unidad)} {prod.unidad}</span><span>{prod.precio>0?`${((prod.precio||0)*parseFloat(prod.cantidad)).toFixed(2)} €`:prod.unidad===UDS?"se pesa":""}</span></div>))}
+                      {p.productos.map((prod:any)=>(<div key={prod.id} style={{...s.resumenItem,fontSize:13}}><span><Mini nombre={prod.nombre} emoji={prod.emoji} />{prod.nombre} × {fmtCant(prod.cantidad,prod.unidad)} {prod.unidad}</span><span>{prod.precio>0?`${((prod.precio||0)*parseFloat(prod.cantidad)).toFixed(2)} €`:prod.unidad===UDS?"se pesa":""}</span></div>))}
                       {p.otros&&<div style={{marginTop:8,padding:"6px 10px",background:"#fff8e1",borderRadius:6,fontSize:12,color:"#5d4037"}}>📝 {p.otros}</div>}
                       {p.observaciones&&<div style={{marginTop:4,padding:"6px 10px",background:"#e3f2fd",borderRadius:6,fontSize:12,color:"#1565c0"}}>💬 {p.observaciones}</div>}
                       {totalPed>0&&(<div style={{...s.totalBox,marginTop:8}}><span style={{fontSize:13,fontWeight:500}}>Total estimado</span><span style={{fontSize:15,fontWeight:600,color:"#2f6b4f"}}>{totalPed.toFixed(2)} €</span></div>)}
@@ -565,7 +573,7 @@ export default function ReservasApp() {
                   <div><label style={s.label}>Emoji</label><input style={s.input} placeholder="🥕" value={formProd.emoji} onChange={e=>setFormProd(f=>({...f,emoji:e.target.value}))} /></div>
                   <div><label style={s.label}>Unidad</label><select style={s.input} value={formProd.unidad} onChange={e=>setFormProd(f=>({...f,unidad:e.target.value}))}>{UNIDADES.map(u=><option key={u} value={u}>{u}</option>)}</select></div>
                   <div><label style={s.label}>Precio (€)</label><input type="number" min="0" step="0.01" style={s.input} placeholder="0.00" value={formProd.precio||""} onChange={e=>setFormProd(f=>({...f,precio:parseFloat(e.target.value)||0}))} /></div>
-                  <div style={{gridColumn:"1 / -1"}}><label style={s.label}>Categoría</label><div style={{display:"flex",gap:8}}>{["fruta","verdura"].map(cat=>(<button key={cat} onClick={()=>setFormProd(f=>({...f,categoria:cat}))} style={{...s.btnSecondary,flex:1,background:formProd.categoria===cat?"#2f6b4f":"transparent",color:formProd.categoria===cat?"#fff":"inherit",border:formProd.categoria===cat?"1px solid #2f6b4f":"0.5px solid var(--color-border-tertiary)"}}>{cat==="fruta"?"🍎 Fruta":"🥦 Verdura"}</button>))}</div></div>
+                  <div style={{gridColumn:"1 / -1"}}><label style={s.label}>Categoría</label><div style={{display:"flex",gap:8}}>{["fruta","verdura"].map(cat=>(<button key={cat} onClick={()=>setFormProd(f=>({...f,categoria:cat}))} style={{...s.btnSecondary,flex:1,background:formProd.categoria===cat?"#2f6b4f":"transparent",color:formProd.categoria===cat?"#fff":"inherit",border:formProd.categoria===cat?"1px solid #2f6b4f":"0.5px solid var(--color-border-tertiary)"}}>{cat==="fruta"?<><Mini nombre="manzana" emoji="🍎" />Fruta</>:<><Mini nombre="brocoli" emoji="🥦" />Verdura</>}</button>))}</div></div>
                 </div>
                 <div style={{display:"flex",gap:8}}>
                   <button style={s.btnPrimary()} onClick={guardarProducto} disabled={!formProd.nombre.trim()||guardando}>{guardando?"Guardando...":editandoId!==null?"Guardar cambios":"Añadir producto"}</button>
@@ -574,7 +582,7 @@ export default function ReservasApp() {
               </div>
               <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap" as const,alignItems:"center"}}>
                 <input style={{...s.input,maxWidth:200}} placeholder="🔍 Buscar..." value={busqueda} onChange={e=>setBusqueda(e.target.value)} />
-                <div style={{display:"flex",gap:4}}>{["todos","fruta","verdura"].map(c=>(<button key={c} style={filtroCat===c?{...s.tab,...s.tabActivo}:s.tab} onClick={()=>setFiltroCat(c)}>{c==="todos"?"Todos":c==="fruta"?"🍎 Frutas":"🥦 Verduras"}</button>))}</div>
+                <div style={{display:"flex",gap:4}}>{["todos","fruta","verdura"].map(c=>(<button key={c} style={filtroCat===c?{...s.tab,...s.tabActivo}:s.tab} onClick={()=>setFiltroCat(c)}>{c==="todos"?"Todos":c==="fruta"?<><Mini nombre="manzana" emoji="🍎" />Frutas</>:<><Mini nombre="brocoli" emoji="🥦" />Verduras</>}</button>))}</div>
                 <span style={{fontSize:12,color:"#888",marginLeft:"auto"}}>{productosFiltrados.length} productos{sincCG?` · stock ClassicGes del ${sincCG}`:""}</span>
                 <button style={{...s.btnSecondary,padding:"6px 12px",fontSize:12}} onClick={imprimirStock}>🖨️ Imprimir stock</button>
               </div>
@@ -590,7 +598,11 @@ export default function ReservasApp() {
                       </div>
                     ):(
                       <>
-                        <span style={{fontSize:24}}>{p.emoji}</span>
+                        <div style={{width:40,height:40,flex:"none",borderRadius:12,background:p.categoria==="fruta"?"#f6e3d4":"#dcebdf",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,overflow:"hidden"}}>
+                          {(p.imagen_url || dibujoDe(p.nombre))
+                            ? <img src={p.imagen_url || dibujoDe(p.nombre)!} alt="" width={36} height={36} loading="lazy" style={{width:36,height:36,objectFit:"contain"}} />
+                            : p.emoji}
+                        </div>
                         <div style={{flex:1}}>
                           <p style={{margin:0,fontSize:14,fontWeight:500}}>{p.nombre}</p>
                           <p style={{margin:0,fontSize:12,color:"#888"}}>por {p.unidad} · {p.categoria}{p.precio?` · ${p.precio.toFixed(2)} €/${p.unidad}`:" · sin precio"}</p>
@@ -817,7 +829,7 @@ export default function ReservasApp() {
       {productosSeleccionados.length>0&&(
         <div id="tu-seleccion" style={{...s.seccion,scrollMarginTop:16}}><div style={{background:"#fff",borderRadius:24,boxShadow:"0 2px 10px rgba(27,42,34,0.06)",padding:"16px 18px"}}>
           <h3 style={{fontSize:17,fontWeight:700,margin:"0 0 10px"}}>Tu cesta</h3>
-          {productosSeleccionados.map(p=>(<div key={p.id} style={s.resumenItem}><span>{p.emoji} {p.nombre} × {p.cantidad} {p.unidad}</span><span style={{fontWeight:500}}>{p.unidad===UDS?"se pesa en tienda":p.precio?`${(p.precio*p.cantidad).toFixed(2)} €`:"-"}</span></div>))}
+          {productosSeleccionados.map(p=>(<div key={p.id} style={s.resumenItem}><span><Mini nombre={p.nombre} emoji={p.emoji} />{p.nombre} × {p.cantidad} {p.unidad}</span><span style={{fontWeight:500}}>{p.unidad===UDS?"se pesa en tienda":p.precio?`${(p.precio*p.cantidad).toFixed(2)} €`:"-"}</span></div>))}
           {totalPedido>0&&(<div style={s.totalBox}><span style={{fontWeight:500}}>Total estimado</span><span style={{fontSize:18,fontWeight:600,color:"#2f6b4f"}}>{totalPedido.toFixed(2)} €</span></div>)}
           {hayPorUnidades&&<p style={{fontSize:12,color:"#55645b",margin:"6px 0 0"}}>Los productos pedidos por unidades no están incluidos en el total: se pesan en tienda.</p>}
         </div></div>
