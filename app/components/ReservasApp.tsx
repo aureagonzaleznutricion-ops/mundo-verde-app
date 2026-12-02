@@ -193,6 +193,65 @@ export default function ReservasApp() {
     setSincCG(sinc ? new Date(sinc).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
   };
 
+  // Hoja imprimible del stock (solo productos activos) — se abre en una ventana aparte y lanza Imprimir / Guardar como PDF
+  const imprimirStock = () => {
+    const esc = (t: string) => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string));
+    const activos = productos.filter(p => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    const filas = (cat: string) => activos.filter(p => p.categoria === cat).map(p => {
+      const st = p.id in stockCG ? stockCG[p.id] : null;
+      const txt = st === null ? "sin dato" : `${Number(st).toLocaleString("es-ES", { maximumFractionDigits: 2 })} ${esc(p.unidad)}`;
+      const cls = st === null ? "nd" : st <= 0 ? "cero" : "";
+      return `<tr><td>${esc(p.emoji)} ${esc(p.nombre)}</td><td class="st ${cls}">${txt}</td></tr>`;
+    }).join("");
+    const seccion = (cat: string, titulo: string) => {
+      const f = filas(cat);
+      return f ? `<section><h2>${titulo}</h2><table>${f}</table></section>` : "";
+    };
+    const ahora = new Date().toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Stock Mundo Verde ${ahora}</title><style>
+      @page { size: A4; margin: 12mm; }
+      body { font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 11px; color: #222; margin: 0; width: 180mm; box-sizing: border-box; }
+      h1 { font-size: 1.45em; margin: 0 0 2px; }
+      .sub { color: #666; margin: 0 0 10px; }
+      .cols { columns: 2; column-gap: 18px; }
+      section { margin-bottom: 0.8em; }
+      h2 { break-after: avoid; font-size: 1.1em; text-transform: uppercase; letter-spacing: 1px; color: #2f6b4f; border-bottom: 1px solid #2f6b4f; margin: 0 0 4px; padding-bottom: 2px; }
+      table { width: 100%; border-collapse: collapse; }
+      tr { break-inside: avoid; }
+      tr:nth-child(even) td { background: #e9e9e9; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      td { padding: 0.2em 4px; border-bottom: 0.5px solid #ddd; }
+      td.st { text-align: right; white-space: nowrap; font-weight: 600; padding-right: 6px; }
+      td.cero { color: #c62828; }
+      td.nd { color: #999; font-weight: 400; }
+    </style></head><body>
+      <h1>Stock — Mundo Verde Pontevedra</h1>
+      <p class="sub">Impreso el ${ahora}${sincCG ? ` · stock ClassicGes del ${esc(sincCG)}` : ""} · ${activos.length} productos activos</p>
+      <div class="cols">${seccion("fruta", "🍎 Frutas")}${seccion("verdura", "🥦 Verduras")}</div>
+    </body></html>`;
+    const w = window.open("", "_blank");
+    if (!w) { alert("El navegador ha bloqueado la ventana. Permite las ventanas emergentes para esta web."); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+    // Ajuste automático: busca la letra más grande (y 2 o 3 columnas) con la que todo cabe en un solo A4
+    const ajustar = () => {
+      const d = w.document, cols = d.querySelector(".cols") as HTMLElement | null;
+      if (!cols) return;
+      const altoMax = 273 * 96 / 25.4 - 12; // alto útil de A4 (297 mm - márgenes) en px, con margen de seguridad
+      for (const nCols of [2, 3]) {
+        cols.style.columns = String(nCols);
+        for (let fs = 13; fs >= 6; fs -= 0.5) {
+          d.body.style.fontSize = fs + "px";
+          if (d.body.scrollHeight <= altoMax) return;
+        }
+      }
+    };
+    ajustar();
+    let impreso = false;
+    const lanzar = () => { if (impreso) return; impreso = true; try { w.focus(); w.print(); } catch {} };
+    w.onload = lanzar;
+    setTimeout(lanzar, 600);
+  };
+
   const cargarPedidos = async () => {
     const { data: pedidosData } = await supabase.from("pedidos").select("*").order("creado_at",{ascending:false});
     if (!pedidosData) return;
@@ -517,6 +576,7 @@ export default function ReservasApp() {
                 <input style={{...s.input,maxWidth:200}} placeholder="🔍 Buscar..." value={busqueda} onChange={e=>setBusqueda(e.target.value)} />
                 <div style={{display:"flex",gap:4}}>{["todos","fruta","verdura"].map(c=>(<button key={c} style={filtroCat===c?{...s.tab,...s.tabActivo}:s.tab} onClick={()=>setFiltroCat(c)}>{c==="todos"?"Todos":c==="fruta"?"🍎 Frutas":"🥦 Verduras"}</button>))}</div>
                 <span style={{fontSize:12,color:"#888",marginLeft:"auto"}}>{productosFiltrados.length} productos{sincCG?` · stock ClassicGes del ${sincCG}`:""}</span>
+                <button style={{...s.btnSecondary,padding:"6px 12px",fontSize:12}} onClick={imprimirStock}>🖨️ Imprimir stock</button>
               </div>
               {productosFiltrados.length===0
                 ? <p style={{textAlign:"center",color:"#aaa",padding:"2rem 0"}}>No se encontraron productos</p>
