@@ -50,6 +50,7 @@ const REGLAS: [RegExp, string][] = [
   [/\b(berenx|berenjena)/, "berenjena"],
   [/\bboniato\b.*\bmorad/, "boniato-morado"],
   [/\bboniato/, "boniato"],
+  [/\bromanesc/, "romanescu"],
   [/\bbrocoli/, "brocoli"],
   [/\b(cabacin|calabacin)/, "calabacin"],
   [/\bcacahuete/, "calabaza-cacahuete"],
