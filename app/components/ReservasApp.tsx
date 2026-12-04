@@ -779,7 +779,7 @@ export default function ReservasApp() {
         <div style={{margin:"0.75rem 1rem 0",background:"#fff",borderRadius:24,boxShadow:"0 2px 10px rgba(27,42,34,0.06)",padding:"16px 18px"}}>
           <h3 style={{margin:"0 0 4px",fontSize:17,fontWeight:700}}>Mientras tanto, ven a la tienda</h3>
           <p style={{margin:"0 0 8px",fontSize:14,color:"#55645b"}}>Rúa Peregrina 54, Pontevedra</p>
-          {[["Lun, mié, vie","10:00–14:00 · 17:00–20:45"],["Mar, jue","9:30–14:00 · 17:00–20:45"],["Sábado","10:15–14:15"]].map(([d,h])=>(
+          {[["Lunes a viernes","10:15–13:45 · 17:00–20:30"],["Sábado","10:30–14:00"]].map(([d,h])=>(
             <div key={d} style={{display:"flex",justifyContent:"space-between",fontSize:14,padding:"3px 0"}}><span style={{color:"#55645b"}}>{d}</span><span>{h}</span></div>
           ))}
         </div>
